@@ -9,11 +9,6 @@
     "solana-test-validator",
     "surfpool"
   ],
-  "scripts": {
-    "fmt": "biome format . --write",
-    "lint": "biome check --write --unsafe .",
-    "lint-ci": "biome ci ."
-  },
   "engines": {
     "node": ">=22"
   },
@@ -21,7 +16,6 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
     "@types/bun": "^1.3.2",
     "typescript": "^5.8.2"
   }

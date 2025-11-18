@@ -2,6 +2,7 @@
 
 TODO
 
-## Bun Vers
+## Prerequisites
 
-`1.3.2` (match `@types/bun`)
+- bun v1.3.2 (match `@types/bun`)
+- `docker compose` (Compose v2)
