@@ -1,0 +1,16 @@
+{
+  "name": "surfpool",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "vitest run --reporter=verbose"
+  },
+  "devDependencies": {
+    "@types/bun": "^workspace",
+    "vitest": "^workspace"
+  },
+  "peerDependencies": {
+    "typescript": "^workspace"
+  }
+}
