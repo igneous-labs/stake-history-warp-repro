@@ -1,0 +1,8 @@
+services:
+  surfpool:
+    # tag `latest` as of 17 Nov 2025
+    image: surfpool/surfpool@sha256:e10e2a4ae65eb83b051119b35d808fcea2f8b1a3c3b5602789e023fb910bb714
+    command: ["start", "--no-tui"]
+    ports:
+      # host port 0 to allow OS to assign random port
+      - "0:8899"

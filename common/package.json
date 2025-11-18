@@ -1,0 +1,8 @@
+{
+  "name": "common",
+  "module": "index.ts",
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "^1.3.2"
+  }
+}
