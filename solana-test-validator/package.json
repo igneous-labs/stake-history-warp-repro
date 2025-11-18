@@ -6,10 +6,7 @@
     "test": "vitest run --reporter=verbose"
   },
   "devDependencies": {
-    "@types/bun": "^workspace",
-    "vitest": "^workspace"
-  },
-  "peerDependencies": {
-    "typescript": "^workspace"
+    "@types/bun": "^1.3.2",
+    "vitest": "^4.0.10"
   }
 }
