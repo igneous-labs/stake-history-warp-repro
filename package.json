@@ -5,6 +5,7 @@
   "description": "",
   "main": "index.js",
   "workspaces": [
+    "solana-test-validator",
     "surfpool"
   ],
   "scripts": {

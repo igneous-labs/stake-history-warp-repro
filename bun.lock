@@ -11,10 +11,21 @@
         "vitest": "^4.0.10",
       },
     },
+    "solana-test-validator": {
+      "name": "solana-test-validator",
+      "devDependencies": {
+        "@types/bun": "^workspace",
+        "vitest": "^workspace",
+      },
+      "peerDependencies": {
+        "typescript": "^workspace",
+      },
+    },
     "surfpool": {
       "name": "surfpool",
       "devDependencies": {
         "@types/bun": "^workspace",
+        "vitest": "^workspace",
       },
       "peerDependencies": {
         "typescript": "^workspace",
@@ -259,6 +270,8 @@
     "signal-exit": ["signal-exit@4.1.0", "", {}, "sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw=="],
 
     "slice-ansi": ["slice-ansi@7.1.2", "", { "dependencies": { "ansi-styles": "^6.2.1", "is-fullwidth-code-point": "^5.0.0" } }, "sha512-iOBWFgUX7caIZiuutICxVgX1SdxwAVFFKwt1EvMYYec/NWO5meOJ6K5uQxhrYBdQJne4KxiqZc+KptFOWFSI9w=="],
+
+    "solana-test-validator": ["solana-test-validator@workspace:solana-test-validator"],
 
     "source-map-js": ["source-map-js@1.2.1", "", {}, "sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA=="],
 
