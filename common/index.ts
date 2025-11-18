@@ -194,7 +194,7 @@ function ixsToSimTx(
   );
 }
 
-// test-fixtures util
+// test-fixtures utils
 
 // typescript is a joke
 type Mutable<T> = {
@@ -225,4 +225,28 @@ export async function readTestFixturesAcc(name: string): Promise<FixtureAcc> {
 
 export async function readTestFixturesAddr(name: string): Promise<Address> {
   return (await readTestFixturesAcc(name)).pubkey;
+}
+
+// RPC utils
+
+export type StakeHistoryEntry = {
+  activating: bigint;
+  deactivating: bigint;
+  effective: bigint;
+};
+
+export async function fetchStakeHistory(rpc: Rpc<SolanaRpcApi>): Promise<{
+  type: "stakeHistory";
+  info: Array<{ epoch: bigint; stakeHistory: StakeHistoryEntry }>;
+}> {
+  return (
+    (
+      await rpc
+        .getAccountInfo(
+          address("SysvarStakeHistory1111111111111111111111111"),
+          { encoding: "jsonParsed" }
+        )
+        .send()
+    ).value!.data as any
+  ).parsed;
 }

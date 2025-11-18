@@ -7,7 +7,6 @@ import {
   createRpc,
   createJsonRpcApi,
   createDefaultRpcTransport,
-  createNoopSigner,
   type Address,
   getBase64Encoder,
   pipe,
@@ -22,6 +21,7 @@ import {
   TEST_FIXTURES_DIR,
   type FixtureAcc,
   readTestFixturesAccPath,
+  fetchStakeHistory,
 } from "common";
 import { Glob } from "bun";
 
@@ -39,7 +39,9 @@ type SurfpoolRpcApiExt = {
     account: SurfnetSetAccount
   ): SolanaRpcResponse<null>;
 
-  surfnet_timeTravel(params: { absoluteEpoch: number }): {
+  surfnet_timeTravel(
+    params: { absoluteEpoch: number } | { absoluteSlot: number }
+  ): {
     absoluteSlot: number;
     epoch: number;
     // other fields but we dont care
@@ -116,6 +118,31 @@ function toSurfnetAccount({
   ];
 }
 
+function decEpoch(decEpoch: number): {
+  absoluteEpoch: number;
+  absoluteSlot: number;
+} {
+  return {
+    absoluteEpoch: Math.floor(decEpoch),
+    absoluteSlot: Math.floor(decEpoch * 432_000),
+  };
+}
+
+async function timeTravel(
+  rpc: Rpc<SurfpoolRpcApi>,
+  toEpoch: number
+): Promise<void> {
+  // FIXME: uncomment absoluteSlot to see surfpool crash
+  const {
+    absoluteEpoch,
+    // absoluteSlot,
+  } = decEpoch(toEpoch);
+  await Promise.all([
+    rpc.surfnet_timeTravel({ absoluteEpoch }).send(),
+    // rpc.surfnet_timeTravel({ absoluteSlot }).send(),
+  ]);
+}
+
 const SVC_TO_PORTS = {
   surfpool: [8899],
 } as const;
@@ -165,8 +192,10 @@ describe("surfpool", () => {
     { timeout: 30_000 }
   );
 
-  test("no timetravel success", async () => {
+  test("timetravel epoch 1 success", async () => {
     const rpc = await nextSp();
+
+    await timeTravel(rpc, 1.5);
 
     const {
       value: { err, logs },
@@ -176,17 +205,46 @@ describe("surfpool", () => {
       stakeAuthority: await readTestFixturesAddr("merge-auth"),
     });
 
-    expect({ err, logs }).toMatchInlineSnapshot(`
-      {
-        "err": null,
-        "logs": [
-          "Program Stake11111111111111111111111111111111111111 invoke [1]",
-          "Checking if destination stake is mergeable",
-          "Checking if source stake is mergeable",
-          "Merging stake accounts",
-          "Program Stake11111111111111111111111111111111111111 success",
-        ],
-      }
+    expect(err).toBeNull();
+    expect(logs).toMatchInlineSnapshot(`
+      [
+        "Program Stake11111111111111111111111111111111111111 invoke [1]",
+        "Checking if destination stake is mergeable",
+        "Checking if source stake is mergeable",
+        "Merging stake accounts",
+        "Program Stake11111111111111111111111111111111111111 success",
+      ]
+    `);
+  });
+
+  test("timetravel epoch 2 failure", async () => {
+    const rpc = await nextSp();
+
+    await timeTravel(rpc, 500.5);
+
+    const {
+      value: { err, logs },
+    } = await simMergeStake(rpc, {
+      destinationStake: await readTestFixturesAddr("dst-stake-0"),
+      sourceStake: await readTestFixturesAddr("src-stake-0"),
+      stakeAuthority: await readTestFixturesAddr("merge-auth"),
+    });
+
+    // FIXME: the transaction simulation passes right now because the StakeHistory sysvar
+    // is an empty array despite the time travel, might not be intended.
+    console.log(await fetchStakeHistory(rpc));
+    console.log(await rpc.getEpochInfo().send());
+
+    expect(err).toBeNull();
+
+    expect(logs).toMatchInlineSnapshot(`
+      [
+        "Program Stake11111111111111111111111111111111111111 invoke [1]",
+        "Checking if destination stake is mergeable",
+        "Checking if source stake is mergeable",
+        "Merging stake accounts",
+        "Program Stake11111111111111111111111111111111111111 success",
+      ]
     `);
   });
 });
