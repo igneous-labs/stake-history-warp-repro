@@ -1,4 +1,31 @@
 import { $ } from "bun";
+import {
+  address,
+  appendTransactionMessageInstructions,
+  blockhash,
+  compileTransaction,
+  createNoopSigner,
+  createTransactionMessage,
+  getBase64EncodedWireTransaction,
+  pipe,
+  setTransactionMessageFeePayer,
+  setTransactionMessageLifetimeUsingBlockhash,
+  type AccountInfoBase,
+  type AccountInfoWithBase64EncodedData,
+  type AccountInfoWithPubkey,
+  type Address,
+  type Base64EncodedWireTransaction,
+  type Instruction,
+  type Rpc,
+  type RpcSimulateTransactionResult,
+  type SolanaRpcApi,
+  type SolanaRpcResponse,
+} from "@solana/kit";
+import { getMergeInstruction } from "@solana-program/stake";
+import { parse } from "lossless-json";
+import { file } from "bun";
+
+// docker compose shell utils
 
 export type SvcTo<T> = Record<string, T>;
 
@@ -29,7 +56,7 @@ export async function svcUp<
   R extends SvcToPorts<A>
 >(vars: SvcVars, svcToPorts: R): Promise<Svc<ResolveSvcToPortsToUrl<A, R>>> {
   await composeUp(vars);
-  const { projName, dockerComposePath } = vars;
+  const { projName } = vars;
   const svcs = Object.fromEntries(
     await Promise.all(
       Object.entries(svcToPorts).map(async ([svc, ports]) => {
@@ -52,6 +79,9 @@ export async function svcDown({
   projName,
   dockerComposePath,
 }: SvcVars): Promise<void> {
+  // const r = await sh(`docker compose -p ${projName} logs`);
+  // console.log("compose logs:");
+  // console.log(r.text());
   await sh(`docker compose -p ${projName} -f ${dockerComposePath} down -v`);
 }
 
@@ -94,9 +124,105 @@ async function getSvcAddr(
 async function sh(cmd: string): Promise<$.ShellOutput> {
   // bun $ is designed for inline `` strings.
   // need to use this syntax for preformatted strings
-  const r = await $`${{ raw: cmd }}`;
+  const r = await $`${{ raw: cmd }}`.quiet();
   if (r.exitCode !== 0) {
     throw new Error(`exit ${r.exitCode}.\n${r.text()}`);
   }
   return r;
+}
+
+// transaction utils
+
+type MergeStakeAccs = Omit<
+  Parameters<typeof getMergeInstruction>[0],
+  "stakeHistory" | "stakeAuthority"
+> & { stakeAuthority: Address };
+
+export async function simMergeStake(
+  rpc: Rpc<SolanaRpcApi>,
+  accs: MergeStakeAccs
+): Promise<SolanaRpcResponse<RpcSimulateTransactionResult>> {
+  const ix = getMergeInstruction({
+    ...accs,
+    stakeAuthority: createNoopSigner(accs.stakeAuthority),
+    stakeHistory: address("SysvarStakeHistory1111111111111111111111111"),
+  });
+  const tx = ixsToSimTx(accs.stakeAuthority, [ix]);
+  const res = await rpc
+    .simulateTransaction(tx, {
+      encoding: "base64",
+      sigVerify: false,
+      replaceRecentBlockhash: true,
+    })
+    .send();
+  // as any: only type error is on one field due to overloading
+  // ```
+  // The types of 'value.loadedAccountsDataSize' are incompatible between these types.
+  // Type 'number | undefined' is not assignable to type 'number | null'.
+  // Type 'undefined' is not assignable to type 'number | null'.
+  // ```
+  return res as any;
+}
+
+/**
+ * Creates a simulatable transaction from the list of instructions
+ *
+ * - blockhash = null blockhash
+ *
+ * @param payer
+ * @param ix
+ * @returns
+ */
+function ixsToSimTx(
+  payer: Address,
+  ixs: Array<Instruction>
+): Base64EncodedWireTransaction {
+  return pipe(
+    createTransactionMessage({ version: 0 }),
+    (txm) => appendTransactionMessageInstructions(ixs, txm),
+    (txm) => setTransactionMessageFeePayer(payer, txm),
+    (txm) =>
+      setTransactionMessageLifetimeUsingBlockhash(
+        {
+          blockhash: blockhash("11111111111111111111111111111111"),
+          lastValidBlockHeight: 0n,
+        },
+        txm
+      ),
+    compileTransaction,
+    getBase64EncodedWireTransaction
+  );
+}
+
+// test-fixtures util
+
+// typescript is a joke
+type Mutable<T> = {
+  -readonly [P in keyof T]: T[P];
+};
+
+export type FixtureAcc = Mutable<
+  AccountInfoWithPubkey<
+    Mutable<AccountInfoBase> & Mutable<AccountInfoWithBase64EncodedData>
+  >
+>;
+
+export const TEST_FIXTURES_DIR = `${import.meta.dirname}/../test-fixtures`;
+
+function testFixturesAccPath(name: string): string {
+  return `${TEST_FIXTURES_DIR}/${name}.json`;
+}
+
+export async function readTestFixturesAccPath(
+  path: string
+): Promise<FixtureAcc> {
+  return parse(await file(path).text()) as FixtureAcc;
+}
+
+export async function readTestFixturesAcc(name: string): Promise<FixtureAcc> {
+  return await readTestFixturesAccPath(testFixturesAccPath(name));
+}
+
+export async function readTestFixturesAddr(name: string): Promise<Address> {
+  return (await readTestFixturesAcc(name)).pubkey;
 }

@@ -1,4 +1,4 @@
-import { afterAll, test, describe } from "vitest";
+import { afterAll, test, describe, expect } from "bun:test";
 import {
   type AccountInfoBase,
   type SolanaRpcResponse,
@@ -7,17 +7,36 @@ import {
   createRpc,
   createJsonRpcApi,
   createDefaultRpcTransport,
+  createNoopSigner,
+  type Address,
+  getBase64Encoder,
+  pipe,
 } from "@solana/kit";
-import { svcUp, svcDown, type Svc, type SvcToPortsToUrl } from "common";
+import {
+  svcUp,
+  svcDown,
+  type Svc,
+  type SvcToPortsToUrl,
+  simMergeStake,
+  readTestFixturesAddr,
+  TEST_FIXTURES_DIR,
+  type FixtureAcc,
+  readTestFixturesAccPath,
+} from "common";
+import { Glob } from "bun";
+
+type SurfnetSetAccount = Omit<AccountInfoBase, "space" | "lamports"> & {
+  data: string; // hex-encoded
+  // these should be bigint as string to avoid loss of precision
+  // but dont want to deal with bigint lossless conversion rn
+  rentEpoch: number;
+  lamports: number;
+};
 
 type SurfpoolRpcApiExt = {
   surfnet_setAccount(
     addr: string, // Address
-    account: Omit<AccountInfoBase, "space"> & {
-      data: string; // hex-encoded
-    } & {
-      rentEpoch: number; // this should be bigint as string to avoid loss of precision?
-    }
+    account: SurfnetSetAccount
   ): SolanaRpcResponse<null>;
 
   surfnet_timeTravel(params: { absoluteEpoch: number }): {
@@ -29,13 +48,72 @@ type SurfpoolRpcApiExt = {
 
 type SurfpoolRpcApi = SolanaRpcApi & SurfpoolRpcApiExt;
 
+type JsonRpcErr<E> = {
+  // also `jsonrpc` and `id` fields but we dont care abt those
+  result: never;
+  error: {
+    code: number;
+    message?: string | null;
+    data: E;
+  };
+};
+
+type JsonRpcOk<T> = {
+  // also `jsonrpc` and `id` fields but we dont care abt those
+  result: T;
+  error: never;
+};
+
+export type JsonRpcResp<T, E> = JsonRpcOk<T> | JsonRpcErr<E>;
+
+function isJsonRpcResp<T>(r: unknown): r is JsonRpcResp<T, any> {
+  return (r as any).jsonrpc === "2.0";
+}
+
+function isJsonRpcErr<T, E>(r: JsonRpcResp<T, E>): r is JsonRpcErr<E> {
+  return r.error != null;
+}
+
 function sprpc(url: string): Rpc<SurfpoolRpcApi> {
   return createRpc({
     api: createJsonRpcApi({
-      responseTransformer: (r) => (r as any).result,
+      responseTransformer: (r) =>
+        pipe(
+          r,
+          (r) => {
+            if (!isJsonRpcResp(r)) {
+              console.error(r);
+              throw new Error("invalid JSON rpc response", { cause: r });
+            }
+            return r;
+          },
+          (r) => {
+            if (isJsonRpcErr(r)) {
+              console.error(r);
+              throw new Error("JSON RPC Err", { cause: r });
+            }
+            return r.result;
+          }
+        ),
     }),
     transport: createDefaultRpcTransport({ url }),
   });
+}
+
+function toSurfnetAccount({
+  pubkey,
+  account: { executable, lamports, owner, data },
+}: FixtureAcc): [Address, SurfnetSetAccount] {
+  return [
+    pubkey,
+    {
+      executable,
+      lamports: Number(lamports),
+      owner,
+      data: getBase64Encoder().encode(data[0]).toHex(),
+      rentEpoch: 0, // should be u64::MAX but avoid json issues
+    },
+  ];
 }
 
 const SVC_TO_PORTS = {
@@ -59,17 +137,56 @@ describe("surfpool", () => {
       SVC_TO_PORTS
     );
     SVCS.push(svc);
-    return sprpc(`http://${svc.svcs.surfpool[8899]}`);
+
+    const rpc = sprpc(`http://${svc.svcs.surfpool[8899]}`);
+
+    const allJsonFixtures = new Glob(`${TEST_FIXTURES_DIR}/*.json`).scan();
+
+    const upsertPromises: Promise<void>[] = [];
+    for await (const path of allJsonFixtures) {
+      upsertPromises.push(
+        (async () => {
+          const fixture = await readTestFixturesAccPath(path);
+          const [addr, acc] = toSurfnetAccount(fixture);
+          await rpc.surfnet_setAccount(addr, acc).send();
+        })()
+      );
+    }
+    await Promise.all(upsertPromises);
+
+    return rpc;
   };
 
-  afterAll(async () => {
-    // Note: surfpool docker takes a couple secs to gracefully shutdown
-    await Promise.all(SVCS.map(svcDown));
-  });
+  afterAll(
+    async () => {
+      // Note: surfpool docker takes a couple secs to gracefully shutdown
+      await Promise.all(SVCS.map(svcDown));
+    },
+    { timeout: 30_000 }
+  );
 
   test("no timetravel success", async () => {
     const rpc = await nextSp();
-    console.log(await rpc.getEpochInfo().send());
-    console.log(ctr);
+
+    const {
+      value: { err, logs },
+    } = await simMergeStake(rpc, {
+      destinationStake: await readTestFixturesAddr("dst-stake-0"),
+      sourceStake: await readTestFixturesAddr("src-stake-0"),
+      stakeAuthority: await readTestFixturesAddr("merge-auth"),
+    });
+
+    expect({ err, logs }).toMatchInlineSnapshot(`
+      {
+        "err": null,
+        "logs": [
+          "Program Stake11111111111111111111111111111111111111 invoke [1]",
+          "Checking if destination stake is mergeable",
+          "Checking if source stake is mergeable",
+          "Merging stake accounts",
+          "Program Stake11111111111111111111111111111111111111 success",
+        ],
+      }
+    `);
   });
 });
