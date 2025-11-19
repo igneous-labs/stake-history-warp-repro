@@ -1,6 +1,6 @@
-# surfpool
+# solana-test-validator
 
-surfpool repro. All code in `test/index.test.ts`
+soalna-test-validator repro. All code in `test/index.test.ts`
 
 ## Run
 

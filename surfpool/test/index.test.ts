@@ -66,7 +66,7 @@ type JsonRpcOk<T> = {
   error: never;
 };
 
-export type JsonRpcResp<T, E> = JsonRpcOk<T> | JsonRpcErr<E>;
+type JsonRpcResp<T, E> = JsonRpcOk<T> | JsonRpcErr<E>;
 
 function isJsonRpcResp<T>(r: unknown): r is JsonRpcResp<T, any> {
   return (r as any).jsonrpc === "2.0";
