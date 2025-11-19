@@ -1,0 +1,24 @@
+services:
+  stv:
+    image: docker.io/sanctumso/solana-test-validator:3.1.1
+    # dont set container_name since it must be globally unique
+    security_opt:
+      # insecure, needed for io_uring else solana-test-validator cant start
+      - seccomp:unconfined
+    # see test-fixtures/run-stv.sh on how it starts solana-test-validator
+    # based on different env var inputs
+    command: ["/test-fixtures/run-stv.sh"]
+    # must declare environment to take in env vars from `docker compose` shell
+    environment:
+      - WARP_TO_SLOT
+      - SP_OVERRIDE
+    volumes:
+      - ./test-fixtures:/test-fixtures
+    ports:
+      # host port 0 to allow OS to assign random port
+      - "0:8899"
+    healthcheck:
+      test: ["CMD", "solana", "cluster-version", "-u", "http://localhost:8899"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

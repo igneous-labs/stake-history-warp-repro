@@ -54,8 +54,12 @@ export type Svc<U extends SvcToPortsToUrl> = SvcVars & {
 export async function svcUp<
   A extends readonly number[],
   R extends SvcToPorts<A>
->(vars: SvcVars, svcToPorts: R): Promise<Svc<ResolveSvcToPortsToUrl<A, R>>> {
-  await composeUp(vars);
+>(
+  vars: SvcVars,
+  svcToPorts: R,
+  env: Record<string, string> = {}
+): Promise<Svc<ResolveSvcToPortsToUrl<A, R>>> {
+  await composeUp(vars, env);
   const { projName } = vars;
   const svcs = Object.fromEntries(
     await Promise.all(
@@ -85,12 +89,15 @@ export async function svcDown({
   await sh(`docker compose -p ${projName} -f ${dockerComposePath} down -v`);
 }
 
-async function composeUp({
-  projName,
-  dockerComposePath,
-}: SvcVars): Promise<void> {
+async function composeUp(
+  { projName, dockerComposePath }: SvcVars,
+  env: Record<string, string>
+): Promise<void> {
+  const envPrefix = Object.entries(env)
+    .map(([k, v]) => `${k}='${v}'`)
+    .join(" ");
   await sh(
-    `docker compose -p ${projName} -f ${dockerComposePath} up -d --wait`
+    `${envPrefix} docker compose -p ${projName} -f ${dockerComposePath} up -d --wait`
   );
 }
 
@@ -137,6 +144,18 @@ type MergeStakeAccs = Omit<
   Parameters<typeof getMergeInstruction>[0],
   "stakeHistory" | "stakeAuthority"
 > & { stakeAuthority: Address };
+
+export async function mergeStakeAccsFixtures(): Promise<MergeStakeAccs> {
+  const [d, s, a] = await Promise.all(
+    ["dst-stake", "src-stake", "merge-auth"].map(readTestFixturesAddr)
+  );
+
+  return {
+    destinationStake: d!,
+    sourceStake: s!,
+    stakeAuthority: a!,
+  };
+}
 
 export async function simMergeStake(
   rpc: Rpc<SolanaRpcApi>,
@@ -235,10 +254,14 @@ export type StakeHistoryEntry = {
   effective: bigint;
 };
 
-export async function fetchStakeHistory(rpc: Rpc<SolanaRpcApi>): Promise<{
+export type StakeHistoryJsonParsed = {
   type: "stakeHistory";
   info: Array<{ epoch: bigint; stakeHistory: StakeHistoryEntry }>;
-}> {
+};
+
+export async function fetchStakeHistory(
+  rpc: Rpc<SolanaRpcApi>
+): Promise<StakeHistoryJsonParsed> {
   return (
     (
       await rpc
@@ -249,4 +272,22 @@ export async function fetchStakeHistory(rpc: Rpc<SolanaRpcApi>): Promise<{
         .send()
     ).value!.data as any
   ).parsed;
+}
+
+// other utils
+
+/**
+ * Convert a decimal epoch to an (epoch, slot) pair
+ *
+ * @param decEpoch
+ * @returns
+ */
+export function decEpoch(decEpoch: number): {
+  absoluteEpoch: number;
+  absoluteSlot: number;
+} {
+  return {
+    absoluteEpoch: Math.floor(decEpoch),
+    absoluteSlot: Math.floor(decEpoch * 432_000),
+  };
 }

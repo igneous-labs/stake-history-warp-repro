@@ -5,7 +5,7 @@
  *
  * ```sh
  * cd common/
- * cat ../test-fixtures/stake-merge-left-0.json | xargs -0 bun scripts/override-stake-acc.ts
+ * cat ../test-fixtures/src-stake.json | xargs -0 bun scripts/override-stake-acc.ts
  * ```
  */
 
@@ -33,7 +33,7 @@ const META_OVERRIDES: Partial<Meta> = {
 };
 const DELEGATION_OVERRIDES: Partial<Delegation> = {
   stake: 1_000_000_000n,
-  activationEpoch: 0n,
+  activationEpoch: 1n,
   deactivationEpoch: U64_MAX,
 };
 

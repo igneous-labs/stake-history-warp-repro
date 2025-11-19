@@ -17,11 +17,12 @@ import {
   type Svc,
   type SvcToPortsToUrl,
   simMergeStake,
-  readTestFixturesAddr,
   TEST_FIXTURES_DIR,
   type FixtureAcc,
   readTestFixturesAccPath,
   fetchStakeHistory,
+  decEpoch,
+  mergeStakeAccsFixtures,
 } from "common";
 import { Glob } from "bun";
 
@@ -118,16 +119,6 @@ function toSurfnetAccount({
   ];
 }
 
-function decEpoch(decEpoch: number): {
-  absoluteEpoch: number;
-  absoluteSlot: number;
-} {
-  return {
-    absoluteEpoch: Math.floor(decEpoch),
-    absoluteSlot: Math.floor(decEpoch * 432_000),
-  };
-}
-
 async function timeTravel(
   rpc: Rpc<SurfpoolRpcApi>,
   toEpoch: number
@@ -199,11 +190,7 @@ describe("surfpool", () => {
 
     const {
       value: { err, logs },
-    } = await simMergeStake(rpc, {
-      destinationStake: await readTestFixturesAddr("dst-stake-0"),
-      sourceStake: await readTestFixturesAddr("src-stake-0"),
-      stakeAuthority: await readTestFixturesAddr("merge-auth"),
-    });
+    } = await simMergeStake(rpc, await mergeStakeAccsFixtures());
 
     expect(err).toBeNull();
     expect(logs).toMatchInlineSnapshot(`
@@ -224,11 +211,7 @@ describe("surfpool", () => {
 
     const {
       value: { err, logs },
-    } = await simMergeStake(rpc, {
-      destinationStake: await readTestFixturesAddr("dst-stake-0"),
-      sourceStake: await readTestFixturesAddr("src-stake-0"),
-      stakeAuthority: await readTestFixturesAddr("merge-auth"),
-    });
+    } = await simMergeStake(rpc, await mergeStakeAccsFixtures());
 
     // FIXME: the transaction simulation passes right now because the StakeHistory sysvar
     // is an empty array despite the time travel, might not be intended.

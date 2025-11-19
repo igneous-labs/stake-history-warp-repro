@@ -2,6 +2,7 @@ services:
   surfpool:
     # tag `latest` as of 19 Nov 2025
     image: surfpool/surfpool@sha256:c407da94bd70b1a272be4fb09cb62401cf67cf16146125aed9963f96f86ec566
+    # dont set container_name since it must be globally unique
     command: ["start", "--no-tui", "--offline"]
     ports:
       # host port 0 to allow OS to assign random port
