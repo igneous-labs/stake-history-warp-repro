@@ -103,7 +103,8 @@ describe("solana-test-validator", () => {
         value: { err, logs },
       } = await simMergeStake(rpc, await mergeStakeAccsFixtures());
 
-      console.log((await fetchStakeHistory(rpc)).info);
+      const { info } = await fetchStakeHistory(rpc);
+      console.log(info);
 
       expect(err).toMatchInlineSnapshot(`
         {
