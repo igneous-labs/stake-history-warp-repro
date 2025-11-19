@@ -2,6 +2,16 @@
 
 solana-test-validator repro. All code in `test/index.test.ts`
 
+## Setup
+
+```sh
+docker pull sanctumso/solana-test-validator:3.1.1
+```
+
+so that the docker compose commands dont timeout waiting for download.
+
+Docker image built from https://github.com/igneous-labs/solana-test-validator-docker/tree/v3
+
 ## Run
 
 ```sh
