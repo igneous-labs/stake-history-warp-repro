@@ -64,7 +64,7 @@ describe("solana-test-validator", () => {
     { timeout: 30_000 }
   );
 
-  test(
+  test.concurrent(
     "warp epoch 1 success",
     async () => {
       const rpc = await nextStv({
@@ -75,6 +75,7 @@ describe("solana-test-validator", () => {
         value: { err, logs },
       } = await simMergeStake(rpc, await mergeStakeAccsFixtures());
 
+      // merge succeeds because both stakes are activating
       expect(err).toBeNull();
       expect(logs).toMatchInlineSnapshot(`
         [
@@ -91,7 +92,7 @@ describe("solana-test-validator", () => {
     TEST_TIMEOUT
   );
 
-  test(
+  test.concurrent(
     "warp epoch 2 failure",
     async () => {
       const rpc = await nextStv({
@@ -119,6 +120,34 @@ describe("solana-test-validator", () => {
         "Program log: Checking if destination stake is mergeable",
         "Program Stake11111111111111111111111111111111111111 consumed 6337 of 200000 compute units",
         "Program Stake11111111111111111111111111111111111111 failed: SBF program Panicked in src/sysvar/stake_history.rs at 113:17",
+      ]
+      `);
+    },
+    TEST_TIMEOUT
+  );
+
+  test.concurrent(
+    "warp epoch 2 success stake program override",
+    async () => {
+      const rpc = await nextStv({
+        WARP_TO_SLOT: decEpoch(2.5).absoluteSlot,
+        SP_OVERRIDE: true,
+      });
+
+      const {
+        value: { err, logs },
+      } = await simMergeStake(rpc, await mergeStakeAccsFixtures());
+
+      expect(err).toBeNull();
+      expect(logs).toMatchInlineSnapshot(`
+      [
+        "Program Stake11111111111111111111111111111111111111 invoke [1]",
+        "Program log: Instruction: Merge",
+        "Program log: Checking if destination stake is mergeable",
+        "Program log: Checking if source stake is mergeable",
+        "Program log: Merging stake accounts",
+        "Program Stake11111111111111111111111111111111111111 consumed 16554 of 200000 compute units",
+        "Program Stake11111111111111111111111111111111111111 success",
       ]
       `);
     },

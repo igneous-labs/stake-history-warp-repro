@@ -183,7 +183,7 @@ describe("surfpool", () => {
     { timeout: 30_000 }
   );
 
-  test("timetravel epoch 1 success", async () => {
+  test.concurrent("timetravel epoch 1 success", async () => {
     const rpc = await nextSp();
 
     await timeTravel(rpc, 1.5);
@@ -204,7 +204,7 @@ describe("surfpool", () => {
     `);
   });
 
-  test("timetravel epoch 2 failure", async () => {
+  test.concurrent("timetravel epoch 2 failure", async () => {
     const rpc = await nextSp();
 
     await timeTravel(rpc, 500.5);
